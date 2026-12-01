@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rohan Singha Gym Week</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gym Week">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <style>
 /* VOICE: plain, quick, motivating — same family as the Station Master Prep app
    IDEA: an Instagram-style app shell; days as story rings that fill as you tick
@@ -152,6 +161,7 @@ h2{font-size:1.05rem;margin:0 0 10px}
    </div>
   </header>
   <div class="page">
+   <div class="status" id="iosHint" hidden><b>Add to your iPhone:</b> tap the Share button <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 3v12M8 7l4-4 4 4M5 12v7h14v-7"/></svg> in Safari, then <b>Add to Home Screen</b>. <button class="btn sm" id="iosHide" style="margin-left:6px">Got it</button></div>
    <p class="status" id="status"></p>
 
    <section id="week">
@@ -436,7 +446,21 @@ window.addEventListener("hashchange",route);
 
 drawWeek();route();
 
-/* ---------- shared progress + install ---------- */
+/* ---------- website install (GitHub Pages): offline cache, Android install button, iPhone hint ---------- */
+const onWeb=location.protocol==="https:"&&location.hostname.endsWith("github.io");
+const standalone=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
+if(onWeb&&"serviceWorker" in navigator){try{navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}}
+if(onWeb&&!standalone){
+ let deferred=null;
+ window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;$("install").hidden=false});
+ $("install").addEventListener("click",async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;$("install").hidden=true});
+ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+ let hid=false;try{hid=localStorage.getItem(KEY+"-ioshint")==="1"}catch(e){}
+ if(ios&&!hid)$("iosHint").hidden=false;
+ $("iosHide").addEventListener("click",()=>{$("iosHint").hidden=true;try{localStorage.setItem(KEY+"-ioshint","1")}catch(e){}});
+}
+
+/* ---------- shared progress + install (Claude page) ---------- */
 (async()=>{
  if(!window.claude||!claude.use){drawProgress();return}
  try{const desk=await claude.use("desktop");
