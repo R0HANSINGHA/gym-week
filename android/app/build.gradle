@@ -1,30 +1,32 @@
 plugins { id 'com.android.application' }
 
 android {
-    namespace 'app.gymweek.rohan'
-    compileSdk 34
+    namespace 'app.gymweek.planner'
+    compileSdk 36
     defaultConfig {
-        applicationId 'app.gymweek.rohan'
+        applicationId 'app.gymweek.planner'
         minSdk 29
-        targetSdk 34
-        // each build on GitHub gets a higher version number, so a new APK installs over the old one
+        targetSdk 36
+        // each build on GitHub gets a higher version number, so a new version installs over the old one
         def run = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
         versionCode run
-        versionName "1.0.${run}"
+        versionName "1.1.${run}"
     }
-    // Fixed signing key so every build is signed the same way and updates install in place.
-    // It is deliberately not secret (this is a personal sideloaded app, not a Play Store app).
+    // The signing key is NOT in this repository. GitHub Actions writes it from encrypted
+    // repository secrets (ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD) at build time.
     signingConfigs {
         release {
-            storeFile file('gymweek.jks')
-            storePassword 'gymweek'
+            storeFile file(System.getenv('ANDROID_KEYSTORE_PATH') ?: 'release.jks')
+            storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
             keyAlias 'gymweek'
-            keyPassword 'gymweek'
+            keyPassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
         }
     }
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
             signingConfig signingConfigs.release
         }
     }
