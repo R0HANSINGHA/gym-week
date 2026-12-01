@@ -11,5 +11,4 @@ then **Add to Home Screen**. It opens full screen like an app and works offline.
 Progress stays on your own phone. To compare with a friend: Progress → Share with a buddy →
 Send on WhatsApp, and paste the code your friend sends back.
 
-Source is in `src/index.html`; `index.html` is the minified build (`node build/minify.cjs src/index.html index.html`).
 The Android signing key is kept in encrypted repository secrets, never in this repository.

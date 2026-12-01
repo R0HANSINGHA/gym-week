@@ -3,7 +3,7 @@ name: Build Android app
 on:
   push:
     branches: [main]
-    paths: ['src/**', 'build/**', 'android/**', '.github/workflows/build-apk.yml']
+    paths: ['index.html', 'android/**', '.github/workflows/build-apk.yml']
   workflow_dispatch:
 
 permissions:
@@ -25,15 +25,10 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Build the shipped page (minified, names mangled)
+      - name: Put the app page inside the Android project
         run: |
-          npm install --no-save --no-audit --no-fund esbuild@0.28.2
           mkdir -p android/app/src/main/assets
-          node build/minify.cjs src/index.html android/app/src/main/assets/index.html
+          cp index.html android/app/src/main/assets/index.html
 
       - name: Write the signing key from secrets
         env:
