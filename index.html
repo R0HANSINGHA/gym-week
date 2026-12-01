@@ -242,6 +242,7 @@ function ik(A,T,a,b,s){
 /* a limb is given by angles (u,f with optional uL,fL foreshortening), a target for IK (h, hs, hb),
    or explicit joints (e,h together) for moves where the limb turns toward or away from the viewer */
 function limb(root,L,a,b,t,m,cx){
+ if(L.rel&&L.u!=null)L={u:L.u+t-180,f:L.f+t-180,uL:L.uL,fL:L.fL};
  if(L.u!=null){const e=[root[0]+m*Math.sin(L.u*AD)*a*(L.uL??1),root[1]+Math.cos(L.u*AD)*a*(L.uL??1)];
   return[e,[e[0]+m*Math.sin(L.f*AD)*b*(L.fL??1),e[1]+Math.cos(L.f*AD)*b*(L.fL??1)]]}
  if(L.e){const mx=p=>m>0&&cx!=null?[2*cx-p[0],p[1]]:p;return[mx(L.e),mx(L.h)]}
@@ -256,7 +257,9 @@ function lerpP(a,b,k){
  if(a&&typeof a==="object"){const o={};for(const key in a)o[key]=lerpP(a[key],b?b[key]:undefined,k);return o}
  return a;
 }
-function solvePose(P,front){
+const shAng=(k,a)=>Math.atan2(a[0]-k[0],a[1]-k[1])/AD;
+function solvePose(P,front,pr){
+ const toe=(k,a,r)=>{let p=vadd(a,vdir(shAng(k,a)+(pr?-r:r),6));if(p[1]>92.2){const dy=92.2-a[1];if(Math.abs(dy)<6){const dx=Math.sqrt(36-dy*dy)*(pr?(Math.sign(p[0]-a[0])||1):1);p=[a[0]+dx,92.2]}else p=[p[0],92.2]}return p};
  const hip=P.hip,t=P.t,tl=P.tL??1,J={hip};
  J.sh=vadd(hip,vdir(t,(24+(P.lift||0))*tl));J.neck=vadd(hip,vdir(t,27*tl));J.head=P.hdy!=null?[J.sh[0],J.sh[1]+P.hdy]:vadd(J.neck,vdir(t,6.5));
  if(front){
@@ -268,7 +271,7 @@ function solvePose(P,front){
  }else{
   const[a1,a2]=limb(J.sh,P.arm,14,13,t,1),[b1,b2]=limb(J.sh,P.arm2||P.arm,14,13,t,1);
   const[k1,n1]=limb(hip,P.leg,19,19,t,1),[k2,n2]=limb(hip,P.leg2||P.leg,19,19,t,1);
-  Object.assign(J,{s1:J.sh,e1:a1,hand:a2,s2:J.sh,e2:b1,hand2:b2,h1:hip,k1,ankle:n1,t1:vadd(n1,vdir(P.ft??90,6)),h2:hip,k2,ankle2:n2,t2:vadd(n2,vdir(P.ft2??P.ft??90,6))});
+  Object.assign(J,{s1:J.sh,e1:a1,hand:a2,s2:J.sh,e2:b1,hand2:b2,h1:hip,k1,ankle:n1,t1:toe(k1,n1,P.ft??90),h2:hip,k2,ankle2:n2,t2:toe(k2,n2,P.ft2??P.ft??90)});
  }
  return J;
 }
@@ -280,23 +283,23 @@ const S=o=>Object.assign({},ST,o);
 const SF=o=>Object.assign({hip:[50,53],t:180,arm:{u:6,f:4}},o);
 const benchEq='<rect class="pad" x="16" y="66" width="56" height="5" rx="2.5"/><path class="eq" d="M22 71V92M66 71V92"/>';
 const barEq='<path class="eq" d="M26 -3H74"/>';
-const BENCHP={hip:[60,62],t:-90,leg:{h:[79,90.5],b:1}};
+const BENCHP={hip:[60,62],t:-90,leg:{h:[79,90.5],b:-1}};
 const BENT={hip:[42,56],t:105,leg:{h:[51,91.5],b:-1},leg2:{h:[47.5,91.5],b:-1}};
 const B=o=>Object.assign({},BENT,o);
 const EX={
  bench:{n:"Bench press",eq:benchEq,it:[{y:"plate",at:"hand"}],
   A:Object.assign({},BENCHP,{arm:{e:[37,70],h:[37,55]}}),B:Object.assign({},BENCHP,{arm:{e:[37,49],h:[37,35]}})},
  incline:{n:"Incline press",eq:'<path class="pad" d="M70 72L33 45" stroke-width="5"/><path class="eq" d="M66 72V92M40 52L46 92"/>',it:[{y:"plate",at:"hand"}],
-  A:{hip:[64,67],t:-125,arm:{e:[43,64],h:[46,49]},leg:{h:[82,90.5],b:1}},
-  B:{hip:[64,67],t:-125,arm:{e:[44,40],h:[44,26]},leg:{h:[82,90.5],b:1}}},
+  A:{hip:[64,67],t:-125,arm:{e:[43,64],h:[46,49]},leg:{h:[80,90.5],b:-1}},
+  B:{hip:[64,67],t:-125,arm:{e:[44,40],h:[44,26]},leg:{h:[80,90.5],b:-1}}},
  fly:{n:"Chest fly (pec deck)",front:1,it:[{y:"handle",at:"hand"},{y:"handle",at:"hand2"}],
   A:SF({arm:{u:92,f:178,uL:1}}),B:SF({arm:{u:92,f:178,uL:-.42}})},
- pushup:{n:"Push-up",
-  A:{hip:[55.7,73.9],t:-111.8,arm:{h:[33,91],b:-1},leg:{h:[91,88],b:1},ft:45},
-  B:{hip:[53.2,83.7],t:-96.5,arm:{h:[33,91],b:-1},leg:{h:[91,88],b:1},ft:45}},
+ pushup:{n:"Push-up",pr:1,
+  A:{hip:[55.7,73.9],t:-111.8,arm:{h:[33,91],b:-1},leg:{h:[91,88],b:1}},
+  B:{hip:[53.2,83.7],t:-96.5,arm:{h:[33,91],b:-1},leg:{h:[91,88],b:1}}},
  dip:{n:"Dip",eq:'<path class="eq" d="M34 52H70M40 52V92M64 52V92"/>',
-  A:{hip:[50,50],t:180,arm:{h:[51,52],b:1},leg:{u:-15,f:-85},ft:0},
-  B:{hip:[47,61],t:166,arm:{h:[51,52],b:1},leg:{u:-15,f:-85},ft:0}},
+  A:{hip:[50,50],t:180,arm:{h:[51,52],b:1},leg:{u:-15,f:-85},ft:50},
+  B:{hip:[47,61],t:166,arm:{h:[51,52],b:1},leg:{u:-15,f:-85},ft:50}},
  ohp:{n:"Shoulder press",it:[{y:"db",at:"hand"}],A:S({arm:{e:[53,41],h:[54,28]}}),B:S({arm:{e:[51,15],h:[51,2]}})},
  lateral:{n:"Lateral raise",front:1,it:[{y:"dbf",at:"hand"},{y:"dbf",at:"hand2"}],A:SF({arm:{u:10,f:8}}),B:SF({arm:{u:86,f:90}})},
  frontraise:{n:"Front raise",it:[{y:"db",at:"hand"}],A:S({arm:{u:6,f:6}}),B:S({arm:{u:90,f:92}})},
@@ -306,68 +309,68 @@ const EX={
   A:{hip:[50,62],t:180,tL:.42,hdy:-4,arm:{u:3,f:2},leg:{u:6,f:-4}},B:{hip:[50,62],t:180,tL:.42,hdy:-4,arm:{u:84,f:88},leg:{u:6,f:-4}}},
  pushdown:{n:"Triceps pushdown",eq:'<path class="eq" d="M80 -4V92M70 -4H80"/><circle class="eq" cx="70" cy="-3" r="2.5"/>',it:[{y:"cable",from:[70,-3],at:"hand"},{y:"handle",at:"hand"}],
   A:S({t:174,arm:{h:[61,37],b:1}}),B:S({t:174,arm:{h:[55,57],b:1}})},
- ohtri:{n:"Overhead triceps extension",it:[{y:"db",at:"hand"}],A:S({arm:{u:172,f:-12}}),B:S({arm:{u:176,f:178}})},
+ ohtri:{n:"Overhead triceps extension",it:[{y:"db",at:"hand"}],A:S({arm:{u:172,f:-12}}),B:S({arm:{u:176,f:-182}})},
  kickback:{n:"Triceps kickback",it:[{y:"db",at:"hand"}],A:B({t:115,arm:{u:-88,f:2}}),B:B({t:115,arm:{u:-88,f:-86}})},
  skull:{n:"Skull crusher",eq:benchEq,it:[{y:"plate",at:"hand"}],
-  A:Object.assign({},BENCHP,{arm:{u:162,f:-62}}),B:Object.assign({},BENCHP,{arm:{u:170,f:172}})},
+  A:Object.assign({},BENCHP,{arm:{u:-168,f:-62}}),B:Object.assign({},BENCHP,{arm:{u:-172,f:-172}})},
  curl:{n:"Biceps curl",it:[{y:"db",at:"hand"}],A:S({arm:{u:3,f:3}}),B:S({arm:{u:10,f:158}})},
  preacher:{n:"Preacher curl",eq:'<path class="pad" d="M52 33L63 46" stroke-width="6"/><path class="eq" d="M60 46V92"/>',it:[{y:"plate",at:"hand"}],
   A:S({t:174,arm:{u:42,f:50}}),B:S({t:174,arm:{u:42,f:170}})},
  pulldown:{n:"Lat pulldown",eq:'<rect class="pad" x="30" y="74" width="26" height="4" rx="2"/><path class="eq" d="M43 78V92M30 -4H66M56 -4V8"/><rect class="pad" x="58" y="62" width="10" height="4" rx="2"/>',it:[{y:"cable",from:[50,-4],at:"hand"},{y:"bar",at:"hand"}],
-  A:{hip:[44,72],t:184,arm:{e:[46,35],h:[50,22]},leg:{h:[63,91],b:1}},
-  B:{hip:[44,72],t:190,arm:{e:[43,57],h:[49,45]},leg:{h:[63,91],b:1}}},
+  A:{hip:[44,72],t:184,arm:{e:[46,35],h:[50,22]},leg:{h:[62,91],b:-1}},
+  B:{hip:[44,72],t:190,arm:{e:[43,57],h:[49,45]},leg:{h:[62,91],b:-1}}},
  pullup:{n:"Pull-up",eq:barEq,
   A:{hip:[50,49],t:180,arm:{e:[52,11],h:[54,-3]},leg:{u:6,f:-38}},
   B:{hip:[50,28],t:180,arm:{e:[54,11],h:[54,-3]},leg:{u:10,f:-38}}},
  cablerow:{n:"Seated cable row",eq:'<rect class="pad" x="16" y="81" width="34" height="4" rx="2"/><path class="eq" d="M33 85V92M78 66V90"/><circle class="eq" cx="92" cy="66" r="2.5"/>',it:[{y:"cable",from:[92,66],at:"hand"},{y:"handle",at:"hand"}],
-  A:{hip:[32,79],t:160,arm:{h:[66,62],b:1},leg:{u:84,f:92},ft:180},
-  B:{hip:[32,79],t:186,arm:{h:[42,64],b:1},leg:{u:84,f:92},ft:180}},
+  A:{hip:[32,79],t:160,arm:{h:[66,62],b:1},leg:{u:97,f:82}},
+  B:{hip:[32,79],t:186,arm:{h:[42,64],b:1},leg:{u:97,f:82}}},
  row:{n:"Bent-over row",it:[{y:"db",at:"hand"}],A:B({arm:{h:[66,76],b:1}}),B:B({arm:{h:[58,58],b:1}})},
  facepull:{n:"Face pull",eq:'<path class="eq" d="M94 -4V92"/><circle class="eq" cx="92" cy="18" r="2.5"/>',it:[{y:"cable",from:[92,18],at:"hand"},{y:"handle",at:"hand"}],
   A:S({t:186,arm:{e:[63,28],h:[76,26]}}),B:S({t:186,arm:{e:[44,17],h:[56,17]}})},
  squat:{n:"Squat",it:[{y:"plate",at:"sh",d:[-3,-3]}],
-  A:Object.assign({hip:[50,53],t:180,arm:{hb:[1,-6],b:1}},LG),B:Object.assign({hip:[37,70],t:146,arm:{hb:[1,-6],b:1}},LG)},
+  A:Object.assign({hip:[50,53],t:180,arm:{u:-18,f:174,rel:1}},LG),B:Object.assign({hip:[37,70],t:146,arm:{u:-18,f:174,rel:1}},LG)},
  goblet:{n:"Goblet squat",it:[{y:"kb",at:"hand"}],
   A:Object.assign({hip:[50,53],t:180,arm:{hb:[-6,7],b:1}},LG),B:Object.assign({hip:[39,71],t:155,arm:{hb:[-6,7],b:1}},LG)},
  bulgarian:{n:"Bulgarian split squat",eq:'<rect class="pad" x="12" y="66" width="24" height="5" rx="2.5"/><path class="eq" d="M16 71V92M32 71V92"/>',it:[{y:"db",at:"hand"}],
-  A:{hip:[50,55],t:180,arm:{u:0,f:0},leg:{h:[62,91.5],b:-1},leg2:{h:[30,64],b:-1},ft2:175},
-  B:{hip:[46,70],t:176,arm:{u:0,f:0},leg:{h:[62,91.5],b:-1},leg2:{h:[30,64],b:-1},ft2:175}},
+  A:{hip:[50,55],t:180,arm:{u:0,f:0},leg:{h:[62,91.5],b:-1},leg2:{h:[35,64],b:-1},ft2:20},
+  B:{hip:[48,69],t:176,arm:{u:0,f:0},leg:{h:[62,91.5],b:-1},leg2:{h:[35,64],b:-1},ft2:20}},
  stepup:{n:"Step-up",eq:'<rect class="pad" x="54" y="76" width="28" height="16" rx="2"/>',it:[{y:"db",at:"hand"}],
   A:{hip:[52,58],t:176,arm:{u:0,f:0},leg:{h:[64,75.5],b:-1},leg2:{h:[44,91.5],b:-1}},
-  B:{hip:[63,38],t:180,arm:{u:0,f:0},leg:{h:[64,75.5],b:-1},leg2:{h:[58,64],b:-1},ft2:120}},
+  B:{hip:[63,38],t:180,arm:{u:0,f:0},leg:{h:[64,75.5],b:-1},leg2:{h:[58,64],b:-1}}},
  legpress:{n:"Leg press",eq:'<path class="pad" d="M40 77L22 56" stroke-width="5"/><path class="eq" d="M30 78H52M40 78V92M58 76L92 38"/>',it:[{y:"sled",at:"ankle",a:-40}],
-  A:{hip:[40,74],t:-140,arm:{h:[46,78],b:1},leg:{h:[56,57],b:-1},ft:170},
-  B:{hip:[40,74],t:-140,arm:{h:[46,78],b:1},leg:{h:[66,47],b:-1},ft:170}},
+  A:{hip:[40,74],t:-140,arm:{h:[46,78],b:1},leg:{h:[58,59],b:-1}},
+  B:{hip:[40,74],t:-140,arm:{h:[46,78],b:1},leg:{h:[66,47],b:-1}}},
  deadlift:{n:"Deadlift",it:[{y:"plate",at:"hand",d:[0,4]}],
   A:Object.assign({hip:[36,64],t:122,arm:{h:[57,80],b:-1}},LG),B:Object.assign({hip:[50,53],t:180,arm:{u:2,f:2}},LG)},
  rdl:{n:"Romanian deadlift",it:[{y:"plate",at:"hand"}],
   A:Object.assign({hip:[39,56],t:112,arm:{u:0,f:0}},LG),B:Object.assign({hip:[50,53],t:180,arm:{u:2,f:2}},LG)},
  goodmorning:{n:"Good morning",it:[{y:"plate",at:"sh",d:[-3,-3]}],
-  A:Object.assign({hip:[50,53],t:180,arm:{hb:[1,-6],b:1}},LG),B:Object.assign({hip:[40,56],t:105,arm:{hb:[1,-6],b:1}},LG)},
+  A:Object.assign({hip:[50,53],t:180,arm:{u:-18,f:174,rel:1}},LG),B:Object.assign({hip:[40,56],t:105,arm:{u:-18,f:174,rel:1}},LG)},
  kbswing:{n:"Kettlebell swing",it:[{y:"kb",at:"hand",d:[0,3]}],
   A:Object.assign({hip:[38,60],t:118,arm:{u:-20,f:-20}},LG),B:Object.assign({hip:[50,53],t:182,arm:{u:92,f:92}},LG)},
  lunge:{n:"Lunge",it:[{y:"db",at:"hand"}],
-  A:{hip:[50,55],t:180,arm:{u:0,f:0},leg:{h:[63,91.5],b:-1},leg2:{h:[35,89],b:-1},ft:90,ft2:40},
-  B:{hip:[47,72],t:180,arm:{u:0,f:0},leg:{h:[63,91.5],b:-1},leg2:{h:[33,89],b:-1},ft:90,ft2:40}},
+  A:{hip:[50,55],t:180,arm:{u:0,f:0},leg:{h:[63,91.5],b:-1},leg2:{h:[35,89],b:-1},ft2:45},
+  B:{hip:[47,72],t:180,arm:{u:0,f:0},leg:{h:[63,91.5],b:-1},leg2:{h:[33,89],b:-1},ft2:45}},
  calf:{n:"Calf raise",it:[{y:"db",at:"hand"}],
   A:S({}),B:S({hip:[50,46],leg:{h:[51,84.5],b:-1},leg2:{h:[47.5,84.5],b:-1},ft:38})},
- legcurl:{n:"Leg curl",eq:'<rect class="pad" x="12" y="75" width="66" height="4" rx="2"/><path class="eq" d="M20 79V92M70 79V92"/>',it:[{y:"pad",at:"ankle",d:[0,-3]}],
-  A:{hip:[50,72],t:-90,arm:{h:[16,80],b:1},leg:{u:90,f:90},ft:180},
-  B:{hip:[50,72],t:-90,arm:{h:[16,80],b:1},leg:{u:90,f:195},ft:180}},
+ legcurl:{n:"Leg curl",pr:1,eq:'<rect class="pad" x="12" y="75" width="66" height="4" rx="2"/><path class="eq" d="M20 79V92M70 79V92"/>',it:[{y:"pad",at:"ankle",d:[0,-3]}],
+  A:{hip:[50,72],t:-90,arm:{h:[16,80],b:-1},leg:{u:90,f:90}},
+  B:{hip:[50,72],t:-90,arm:{h:[16,80],b:-1},leg:{u:90,f:195}}},
  legext:{n:"Leg extension",eq:'<rect class="pad" x="28" y="69" width="28" height="4" rx="2"/><path class="pad" d="M31 69V40" stroke-width="5"/><path class="eq" d="M42 73V92"/>',it:[{y:"pad",at:"ankle",d:[2,2]}],
   A:{hip:[45,66],t:182,arm:{h:[52,70],b:1},leg:{u:90,f:-8}},B:{hip:[45,66],t:182,arm:{h:[52,70],b:1},leg:{u:90,f:84}}},
  hipthrust:{n:"Hip thrust",eq:'<rect class="pad" x="6" y="70" width="26" height="5" rx="2"/><path class="eq" d="M12 75V92M26 75V92"/>',it:[{y:"plate",at:"hip",d:[0,-6]}],
-  A:{hip:[52,84],t:-105,arm:{h:[52,80],b:1},leg:{h:[72,90.5],b:1}},B:{hip:[55,67],t:-80,arm:{h:[55,63],b:1},leg:{h:[72,90.5],b:1}}},
- glutekick:{n:"Glute kickback",
-  A:{hip:[56,70],t:-96,arm:{u:0,f:0},leg:{u:2,f:88},leg2:{u:2,f:88},ft:180},
-  B:{hip:[56,70],t:-96,arm:{u:0,f:0},leg:{u:100,f:100},leg2:{u:2,f:88},ft:180}},
+  A:{hip:[50,82],t:-108,arm:{h:[48,84],b:1},leg:{h:[72,90.5],b:-1}},B:{hip:[55,67],t:-82,arm:{h:[55,63],b:1},leg:{h:[72,90.5],b:-1}}},
+ glutekick:{n:"Glute kickback",pr:1,
+  A:{hip:[56,70],t:-96,arm:{u:0,f:0},leg:{u:2,f:88},leg2:{u:2,f:88},ft:15},
+  B:{hip:[56,70],t:-96,arm:{u:0,f:0},leg:{u:100,f:100},leg2:{u:2,f:88},ft:80,ft2:15}},
  legraise:{n:"Hanging leg raise",eq:barEq,
   A:{hip:[50,48],t:180,arm:{h:[50,-3],b:1},leg:{u:2,f:2}},B:{hip:[50,48],t:180,arm:{h:[50,-3],b:1},leg:{u:86,f:86}}},
- plank:{n:"Plank (hold)",A:{hip:[56,82],t:-104,arm:{u:0,f:-90},leg:{u:76,f:76},ft:10},B:{hip:[56,81.2],t:-104,arm:{u:0,f:-90},leg:{u:76,f:76},ft:10}},
- climber:{n:"Mountain climber",
-  A:{hip:[55.7,73.9],t:-111.8,arm:{h:[33,91],b:-1},leg:{h:[66,86],b:-1},leg2:{h:[91,88],b:1},ft:45},
-  B:{hip:[55.7,73.9],t:-111.8,arm:{h:[33,91],b:-1},leg:{h:[91,88],b:1},leg2:{h:[66,86],b:-1},ft:45}},
- crunch:{n:"Crunch",A:{hip:[58,86],t:-90,arm:{hb:[7,-4],b:1},leg:{h:[78,90.5],b:1}},B:{hip:[58,86],t:-128,arm:{hb:[7,-4],b:1},leg:{h:[78,90.5],b:1}}},
+ plank:{n:"Plank (hold)",pr:1,A:{hip:[54.6,81.3],t:-100.3,arm:{u:0,f:-90},leg:{u:79.9,f:79.9}},B:{hip:[54.6,80.5],t:-100.8,arm:{u:0,f:-90},leg:{u:79.5,f:79.5}}},
+ climber:{n:"Mountain climber",pr:1,
+  A:{hip:[55.7,73.9],t:-111.8,arm:{h:[33,91],b:-1},leg:{h:[64,84],b:1},leg2:{h:[91,88],b:1}},
+  B:{hip:[55.7,73.9],t:-111.8,arm:{h:[33,91],b:-1},leg:{h:[91,88],b:1},leg2:{h:[64,84],b:1}}},
+ crunch:{n:"Crunch",A:{hip:[58,87],t:-90,arm:{hb:[7,-4],b:1},leg:{h:[76,90.5],b:-1}},B:{hip:[58,87],t:-122,arm:{hb:[7,-4],b:1},leg:{h:[76,90.5],b:-1}}},
  jack:{n:"Jumping jack",front:1,A:SF({arm:{u:8,f:6},leg:{u:3,f:2}}),B:SF({hip:[50,51],arm:{u:165,f:172},leg:{u:22,f:22}})},
  walk:{n:"Farmer walk",it:[{y:"db",at:"hand"},{y:"db",at:"hand2"}],
   A:{hip:[50,53],t:180,arm:{u:-4,f:-2},arm2:{u:4,f:2},leg:{u:18,f:6},leg2:{u:-16,f:-28}},
@@ -432,7 +435,7 @@ function mountAnim(el,key,name){
 const f1=n=>n.toFixed(1);
 const pl=(...pts)=>"M"+pts.map(p=>f1(p[0])+" "+f1(p[1])).join("L");
 function drawAnim(a,k){
- const J=solvePose(lerpP(a.E.A,a.E.B,k),a.fr),P=a.P;
+ const J=solvePose(lerpP(a.E.A,a.E.B,k),a.fr,a.E.pr),P=a.P;
  if(a.fr){P.tor.setAttribute("d",pl(J.hL,J.sL,J.sR,J.hR)+"Z")}
  else P.tor.setAttribute("d",pl(J.hip,J.sh));
  P.nk.setAttribute("d",pl(J.sh,J.neck));
