@@ -429,8 +429,8 @@ function mountAnim(el,key,name){
  svg.querySelectorAll("[data-p]").forEach(n=>P[n.dataset.p]=n);
  const I=[...svg.querySelectorAll("[data-i]")];
  const a={el,E,fr,items,P,I,off:Math.random()*3000,smooth:!!EXSMOOTH[key]};
- ANIMS.add(a);drawAnim(a,RM?1:0);
- if(!RM&&!animRaf)animRaf=requestAnimationFrame(tickAnims);
+ ANIMS.add(a);drawAnim(a,0);
+ if(!animRaf)animRaf=requestAnimationFrame(tickAnims);
 }
 const f1=n=>n.toFixed(1);
 const pl=(...pts)=>"M"+pts.map(p=>f1(p[0])+" "+f1(p[1])).join("L");
@@ -467,7 +467,7 @@ function tickAnims(ts){
  for(const a of ANIMS){
   if(!a.el.isConnected){ANIMS.delete(a);continue}
   any=true;if(!a.el.offsetParent)continue;
-  const per=a.smooth?1600:3200,ph=((ts+a.off)%per)/per;drawAnim(a,phaseK(ph,a.smooth));
+  const per=(a.smooth?1600:3200)*(RM?1.5:1),ph=((ts+a.off)%per)/per;drawAnim(a,phaseK(ph,a.smooth));
  }
  if(any)animRaf=requestAnimationFrame(tickAnims);
 }
