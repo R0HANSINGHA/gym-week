@@ -1,5 +1,5 @@
 // Gym Week - offline cache. The app is one page, so it is cached whole and works with no network.
-const CACHE = 'gw-a8ff7fb7bd';
+const CACHE = 'gw-1ba761ffbb';
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
